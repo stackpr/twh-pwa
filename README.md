@@ -162,10 +162,10 @@ declines.
 
 **How far back the dated columns go.** Two controls under **Parameters**, and
 the **later** of the two is the one that binds: *Balance Sheet Since* (a date,
-blank by default) and *Balance Sheet Max Months* (a rolling window back from the
-report date, 14 by default). Set the date past the years your records were still
-being migrated, or past a change of treasurer, and leave the window to handle
-the ordinary case.
+blank by default) and *Balance Sheet Max Months* (how many calendar months of
+history to show, counting the report month, 14 by default). Set the date past
+the years your records were still being migrated, or past a change of treasurer,
+and leave the window to handle the ordinary case.
 
 Neither sets the *number* of columns — snapshots exist wherever you captured
 one, so how many fall inside the window is up to you. And hiding a column never

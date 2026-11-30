@@ -635,7 +635,10 @@ console.log('\n== HOW FAR BACK THE BALANCE SHEET LOOKS ==');
     snapshotFloor({ balanceSheetSince: since, balanceSheetMaxMonths: months }, asOf);
   const iso = v => (v ? isoDate(v) : null);
 
-  eqs('the default window reaches back 14 months', iso(floor(null, 14)), '2023-06-30');
+  // 14 calendar months ending with the as-of month: August 2024 and the
+  // thirteen before it, so the floor is the first of July 2023.
+  eqs('the default window reaches back 14 calendar months', iso(floor(null, 14)), '2023-07-01');
+  eqs('a one-month window is the as-of month alone', iso(floor(null, 1)), '2024-08-01');
   eqs('a date alone is the floor', iso(floor('2023-06-01', null)), '2023-06-01');
   eq('no floor at all when both are unset', floor(null, null), null);
   eq('nor when the window is zero', floor(null, 0), null);
@@ -644,18 +647,32 @@ console.log('\n== HOW FAR BACK THE BALANCE SHEET LOOKS ==');
   // one binds. Asserted from both sides, because getting this backwards would
   // silently show more history than asked for rather than less.
   eqs('the window binds when it is the later of the two',
-     iso(floor('2020-01-01', 14)), '2023-06-30');
+     iso(floor('2020-01-01', 14)), '2023-07-01');
   eqs('the date binds when it is the later of the two',
      iso(floor('2024-01-01', 14)), '2024-01-01');
   eqs('a future date is honoured, floor above the report date',
      iso(floor('2099-01-01', 14)), '2099-01-01');
 
-  // Month arithmetic must not overflow into the following month: a floor that
-  // drifts forward by two days silently drops a snapshot sitting on it.
-  eqs('a 31st does not overflow a short month',
-     iso(snapshotFloor({ balanceSheetMaxMonths: 1 }, new Date(2024, 2, 31))), '2024-02-29');
-  eqs('nor does a 30th reaching a February',
-     iso(snapshotFloor({ balanceSheetMaxMonths: 14 }, new Date(2024, 3, 30))), '2023-02-28');
+  // The window is whole calendar months, so the as-of DAY must not move it.
+  // A day-exact floor made this depend on it: 3 August back fourteen months is
+  // 3 June, which kept a snapshot dated later in that June even though June is
+  // the fifteenth month back — and nudging the report date a few days gained or
+  // lost a column from the year before.
+  {
+    const month = (y, m, d) => snapshotFloor({ balanceSheetMaxMonths: 14 }, new Date(y, m, d));
+    eqs('the first of the as-of month gives one floor', iso(month(2026, 7, 1)), '2025-07-01');
+    eqs('the third gives the same floor', iso(month(2026, 7, 3)), '2025-07-01');
+    eqs('and the last day of it too', iso(month(2026, 7, 31)), '2025-07-01');
+    // The case reported: with the report dated in August 2026 and a 14-month
+    // window, a snapshot from June 2025 is the fifteenth month back and out.
+    const f = iso(month(2026, 7, 3));
+    ok('a June 2025 snapshot falls outside a 14-month window ending August 2026',
+       '2025-06-30' < f && '2025-07-01' >= f);
+  }
+  // No day arithmetic is left to overflow a short month, but the short months
+  // are still worth pinning: a floor landing on February must be its first.
+  eqs('a window landing in February starts on the 1st',
+     iso(snapshotFloor({ balanceSheetMaxMonths: 14 }, new Date(2024, 2, 31))), '2023-02-01');
 
   // It is a cutoff, not a count. Three captures inside one window yield three
   // columns; one capture yields one. Nothing here promises a number.

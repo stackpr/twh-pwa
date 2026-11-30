@@ -413,7 +413,14 @@ keep serving the old shell. Adding or renaming a shell file means updating the
   inside `#reports` and hidden until an export loads — a budget has to be
   settable before there is any data.
 - **`snapshotFloor` limits columns, never storage.** `balanceSheetSince` and
-  `balanceSheetMaxMonths` are two floors on one axis and the LATER one binds;
+  `balanceSheetMaxMonths` are two floors on one axis and the LATER one binds.
+  The month count is CALENDAR months ending with the as-of month — 14 means
+  that month and the thirteen before it — so the floor is the first of that
+  month and the as-of *day* cannot move it. Do not reintroduce day-exact
+  arithmetic (`asOf` minus n months, same day): it kept a snapshot from the
+  month outside the window whenever the as-of date fell early in its month, and
+  made a report date nudged by three days gain or lose a column from a year
+  earlier.
   `balanceSheet` returns the resolved floor and `render.js` filters the columns
   by it. Neither is a column count — snapshots land wherever a treasurer
   captured — so do not reword either as one. Nothing may apply the floor to

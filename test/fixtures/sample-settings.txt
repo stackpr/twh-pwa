@@ -43,8 +43,9 @@ troop:
 #                           cent either way.
 #   balanceSheetSince       oldest dated column on the balance sheet
 #                           (YYYY-MM-DD), or null for no date floor.
-#   balanceSheetMaxMonths   rolling window back from the report date, or
-#                           null for no limit. The LATER of this and
+#   balanceSheetMaxMonths   how many calendar months of history to show,
+#                           counting the report month, or null for no
+#                           limit. The LATER of this and
 #                           balanceSheetSince is the one that binds. Neither
 #                           sets the number of columns — that depends on
 #                           when snapshots were captured. Hiding a column
