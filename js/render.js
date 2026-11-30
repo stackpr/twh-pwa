@@ -1,6 +1,6 @@
 // render.js — DOM rendering. Produces the printable tables.
 
-import { fmtMoney, fmtInt, fmtDate, fmtShortDate } from './snapshots.js';
+import { fmtMoney, fmtInt, fmtDate, fmtShortDate, isoDate } from './snapshots.js';
 import {
   CATEGORY_NAMES, REPORTED_CATEGORIES, ACCOUNT_CLASSES, fiscalYearLabel, budgetYearsFor,
 } from './config.js';
@@ -102,11 +102,20 @@ const rptHead = (title, period, troopName) => el('header', { class: 'rpt-head' }
 
 export function renderBalanceSheet(bs, snapshots, mount, troopName = '') {
   mount.replaceChildren();
-  const snapDates = Object.keys(snapshots).sort().reverse();
+  // Newest first, and only back as far as the report says to look. Snapshots
+  // outside the window are still held in this browser and still written to the
+  // settings file — this hides columns, it does not discard history. The window
+  // is a date floor, so how many columns survive it depends on how often the
+  // treasurer captured, which is the point: it is not a column count.
+  const floor = bs.snapshotFloor ? isoDate(bs.snapshotFloor) : null;
+  const snapDates = Object.keys(snapshots)
+    .filter(d => !floor || d >= floor)
+    .sort().reverse();
 
   mount.append(rptHead('Balance Sheet', fmtDate(bs.asOf), troopName));   // a position, so one date
 
   const table = el('table', { class: 'rpt' });
+  const withheld = Object.keys(snapshots).length - snapDates.length;
   const cols = ['Current', ...snapDates.map(fmtShortDate)];
   const round = roundingWatch();
   table.append(el('thead', {}, el('tr', {},
@@ -211,6 +220,12 @@ export function renderBalanceSheet(bs, snapshots, mount, troopName = '') {
       ? 'Budgeted Expenses is a reminder of what the year\'s budget commits; it is not deducted above.'
       : null,
     snapDates.length ? 'Dated columns are figures as published; blanks were not captured.' : null,
+    // Rule 3's reasoning: a column that is simply absent is indistinguishable
+    // from a date nobody captured. Say how many are being held back, and where
+    // the control is.
+    withheld > 0
+      ? `${fmtInt(withheld)} older snapshot${withheld === 1 ? '' : 's'} not shown; widen "Balance Sheet Since" or "Max Months" under Parameters.`
+      : null,
     round.note,
   ].filter(Boolean).map(t => el('p', { text: t }))));
 }

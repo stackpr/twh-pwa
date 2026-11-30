@@ -41,6 +41,14 @@ troop:
 #   showCents               true prints cents, false rounds to whole dollars.
 #                           Display only — every figure is computed to the
 #                           cent either way.
+#   balanceSheetSince       oldest dated column on the balance sheet
+#                           (YYYY-MM-DD), or null for no date floor.
+#   balanceSheetMaxMonths   rolling window back from the report date, or
+#                           null for no limit. The LATER of this and
+#                           balanceSheetSince is the one that binds. Neither
+#                           sets the number of columns — that depends on
+#                           when snapshots were captured. Hiding a column
+#                           never deletes a snapshot.
 #   emergencyFund           a reserve you have decided not to treat as
 #                           spendable. Reported under Liabilities so it comes
 #                           off Available Unit Funds. 0 prints no line.
@@ -55,6 +63,8 @@ parameters:
   asOf: null
   earliestFiscalYear: null
   showCents: true
+  balanceSheetSince: null
+  balanceSheetMaxMonths: 14
   emergencyFund: 0
   hashSalt: ""
 

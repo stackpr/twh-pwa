@@ -44,10 +44,10 @@ import {
 } from '../js/config.js';
 import { parseYAML, stringifyYAML, YamlError } from '../js/yaml.js';
 import { settingsToText, settingsFromText } from '../js/settings.js';
-import { snapshotFromReport, driftReport, fmtMoney, fmtShortDate, BS_ROW_KEYS } from '../js/snapshots.js';
+import { snapshotFromReport, driftReport, fmtMoney, fmtShortDate, isoDate, BS_ROW_KEYS } from '../js/snapshots.js';
 import { execFileSync } from 'node:child_process';
 import { buildLedger, reconcile, resolveAsOf, isPseudoAccount, chartReview, classifyEvents, validateChart, compareImports } from '../js/ledger.js';
-import { balanceSheet, eventIncome, monthlyIncome, fiscalYearComparison } from '../js/reports.js';
+import { balanceSheet, eventIncome, monthlyIncome, fiscalYearComparison, snapshotFloor } from '../js/reports.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(here, 'fixtures', 'sample-export.csv');
@@ -101,6 +101,14 @@ const eq = (label, got, want, tol = 0.005) => {
 const ok = (label, cond) => {
   cond ? pass++ : fail++;
   console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}`);
+};
+// eq is numeric: it subtracts, so a string comparison through it is NaN and
+// fails while printing two identical-looking values. This is the one for dates
+// and other strings, and it still prints both sides on a failure.
+const eqs = (label, got, want) => {
+  const good = String(got) === String(want);
+  good ? pass++ : fail++;
+  console.log(`${good ? 'PASS' : 'FAIL'}  ${label.padEnd(48)} ${got} ${good ? '==' : '!='} ${want}`);
 };
 
 const mk = over => ({
@@ -618,6 +626,69 @@ console.log('\n== EDITING THE CHART AFTER AN IMPORT ==');
   ok('a hand-added fund does not disturb the reports',
      Math.abs(monthlyIncome(ledger, spare, resolveAsOf(ledger, spare.params)).netTotal.total
               - monthlyIncome(ledger, cfg, resolveAsOf(ledger, cfg.params)).netTotal.total) < 0.005);
+}
+
+console.log('\n== HOW FAR BACK THE BALANCE SHEET LOOKS ==');
+{
+  const asOf = new Date(2024, 7, 31);                       // 31 Aug 2024
+  const floor = (since, months) =>
+    snapshotFloor({ balanceSheetSince: since, balanceSheetMaxMonths: months }, asOf);
+  const iso = v => (v ? isoDate(v) : null);
+
+  eqs('the default window reaches back 14 months', iso(floor(null, 14)), '2023-06-30');
+  eqs('a date alone is the floor', iso(floor('2023-06-01', null)), '2023-06-01');
+  eq('no floor at all when both are unset', floor(null, null), null);
+  eq('nor when the window is zero', floor(null, 0), null);
+
+  // The whole point of having two: they are floors on one axis, so the later
+  // one binds. Asserted from both sides, because getting this backwards would
+  // silently show more history than asked for rather than less.
+  eqs('the window binds when it is the later of the two',
+     iso(floor('2020-01-01', 14)), '2023-06-30');
+  eqs('the date binds when it is the later of the two',
+     iso(floor('2024-01-01', 14)), '2024-01-01');
+  eqs('a future date is honoured, floor above the report date',
+     iso(floor('2099-01-01', 14)), '2099-01-01');
+
+  // Month arithmetic must not overflow into the following month: a floor that
+  // drifts forward by two days silently drops a snapshot sitting on it.
+  eqs('a 31st does not overflow a short month',
+     iso(snapshotFloor({ balanceSheetMaxMonths: 1 }, new Date(2024, 2, 31))), '2024-02-29');
+  eqs('nor does a 30th reaching a February',
+     iso(snapshotFloor({ balanceSheetMaxMonths: 14 }, new Date(2024, 3, 30))), '2023-02-28');
+
+  // It is a cutoff, not a count. Three captures inside one window yield three
+  // columns; one capture yields one. Nothing here promises a number.
+  {
+    const dates = ['2022-01-01', '2023-07-01', '2024-01-01', '2024-06-01', '2024-08-31'];
+    const within = f => dates.filter(d => !f || d >= isoDate(f)).length;
+    eq('the default window admits whatever was captured in it', within(floor(null, 14)), 4);
+    eq('a tighter date admits fewer', within(floor('2024-05-01', 14)), 2);
+    eq('and no floor admits them all', within(floor(null, null)), 5);
+  }
+
+  // The report carries the floor; it does not apply it. Snapshots belong to
+  // storage and to the settings file, and hiding a column must never discard
+  // one — which is what keeps this parameter safe to change on a whim.
+  const run = build({ balanceSheetSince: '2024-01-01', balanceSheetMaxMonths: 14 });
+  const bs = balanceSheet(run.ledger, run.cfg, run.asOf);
+  eqs('the balance sheet reports the floor it was given',
+     isoDate(bs.snapshotFloor), '2024-01-01');
+  eq('and no figure on it moves because of the floor',
+     bs.available, balanceSheet(run.ledger, mk({}), run.asOf).available);
+
+  // A settings file carrying snapshots outside the window still round-trips
+  // every one of them. The window is a display choice; the file is the record.
+  {
+    const snaps = {
+      '2019-01-01': { total_assets: 10, accounts: {} },
+      '2024-08-31': { total_assets: 20, accounts: {} },
+    };
+    const back = settingsFromText(settingsToText(mk({ balanceSheetMaxMonths: 1 }), snaps));
+    eq('a snapshot outside the window survives the settings file',
+       Object.keys(back.snapshots).length, 2);
+    ok('including the one no column would show', '2019-01-01' in back.snapshots);
+  }
 }
 
 console.log('\n== EMERGENCY FUND AND THE BUDGET REMINDER ==');

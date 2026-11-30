@@ -412,6 +412,15 @@ keep serving the old shell. Adding or renaming a shell file means updating the
   Settings tab: the fiscal year cannot go in the Parameters block, which is
   inside `#reports` and hidden until an export loads — a budget has to be
   settable before there is any data.
+- **`snapshotFloor` limits columns, never storage.** `balanceSheetSince` and
+  `balanceSheetMaxMonths` are two floors on one axis and the LATER one binds;
+  `balanceSheet` returns the resolved floor and `render.js` filters the columns
+  by it. Neither is a column count — snapshots land wherever a treasurer
+  captured — so do not reword either as one. Nothing may apply the floor to
+  `state.snapshots`, `saveSnapshots` or `settingsToText`: a display window that
+  pruned the record would destroy history a treasurer cannot recover, and
+  widening it again has to bring the columns back. Columns withheld are counted
+  in the notes, per invariant 3.
 - **Only the balance sheet is snapshotted.** The income statements are period
   reports and are allowed to drift when back-dated entries land. Do not add them
   to `BS_ROW_KEYS` or the drift report.

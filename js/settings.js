@@ -87,6 +87,14 @@ export function settingsToText(cfg, snapshots = {}, budgets = cfg.budgets || {})
     '  showCents               true prints cents, false rounds to whole dollars.',
     '                          Display only \u2014 every figure is computed to the',
     '                          cent either way.',
+    '  balanceSheetSince       oldest dated column on the balance sheet',
+    '                          (YYYY-MM-DD), or null for no date floor.',
+    '  balanceSheetMaxMonths   rolling window back from the report date, or',
+    '                          null for no limit. The LATER of this and',
+    '                          balanceSheetSince is the one that binds. Neither',
+    '                          sets the number of columns \u2014 that depends on',
+    '                          when snapshots were captured. Hiding a column',
+    '                          never deletes a snapshot.',
     '  emergencyFund           a reserve you have decided not to treat as',
     '                          spendable. Reported under Liabilities so it comes',
     '                          off Available Unit Funds. 0 prints no line.',
@@ -101,6 +109,8 @@ export function settingsToText(cfg, snapshots = {}, budgets = cfg.budgets || {})
     asOf: params.asOf ?? null,
     earliestFiscalYear: params.earliestFiscalYear ?? null,
     showCents: params.showCents !== false,
+    balanceSheetSince: params.balanceSheetSince ?? null,
+    balanceSheetMaxMonths: params.balanceSheetMaxMonths ?? null,
     emergencyFund: Number(params.emergencyFund) || 0,
     hashSalt: params.hashSalt || '',
   }));
@@ -267,6 +277,27 @@ export function settingsFromText(text) {
       // the numeric branch (null is legal) nor the string one (13 is not).
       // Null is a real value here — "every year" — so it cannot ride the generic
       // numeric branch, which would keep it and then String() it into "null".
+      // Same shape as earliestFiscalYear: a number or a deliberate null, where
+      // null is a real value ("no limit") rather than a missing one. The
+      // generic numeric branch would turn it into 0, and the string branch into
+      // the text "null".
+      if (k === 'balanceSheetMaxMonths') {
+        if (v === null || v === '') { params[k] = null; continue; }
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 0 || n > 240) {
+          errors.push(`Parameter "balanceSheetMaxMonths" should be a whole number of months, or null, found "${v}".`);
+          continue;
+        }
+        params[k] = n;
+        continue;
+      }
+      // A date or a deliberate null. DEFAULT_PARAMS has null, so the generic
+      // branch would String() it; the date format is checked below with the
+      // other dates.
+      if (k === 'balanceSheetSince') {
+        params[k] = v === null || v === '' ? null : String(v);
+        continue;
+      }
       if (k === 'earliestFiscalYear') {
         if (v === null || v === '') { params[k] = null; continue; }
         const y = Number(v);
@@ -301,7 +332,7 @@ export function settingsFromText(text) {
   } else if (p !== undefined && p !== null) {
     errors.push('The "parameters" section is not a set of "key: value" lines.');
   }
-  for (const k of ['activitySince', 'asOf']) {
+  for (const k of ['activitySince', 'asOf', 'balanceSheetSince']) {
     if (params[k] && !DATE_RE.test(String(params[k]))) {
       errors.push(`Parameter "${k}" should look like YYYY-MM-DD, found "${params[k]}".`);
     }

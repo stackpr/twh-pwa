@@ -440,6 +440,8 @@ function syncParamInputs() {
   if (cents) cents.checked = p.showCents !== false;
   set('#months', p.monthsShown);
   set('#emergencyFund', p.emergencyFund || '');
+  set('#bsSince', p.balanceSheetSince);
+  set('#bsMaxMonths', p.balanceSheetMaxMonths);
   set('#asOf', p.asOf);
   set('#fiscalYearStart', p.fiscalYearStart);
   set('#earliestFY', p.earliestFiscalYear);
@@ -573,6 +575,10 @@ function bind() {
   // difference between "we hold nothing back" and "we have not decided to",
   // as far as what is available to spend.
   bindParam('#emergencyFund', 'emergencyFund', v => (v === '' ? 0 : Number(v)));
+  // Blank means "no floor from this one", for both. They are two floors on one
+  // axis and the later binds, so either alone has to be able to stand down.
+  bindParam('#bsSince', 'balanceSheetSince', v => (v === '' ? null : String(v)));
+  bindParam('#bsMaxMonths', 'balanceSheetMaxMonths', v => (v === '' ? null : Number(v)));
   // Blank means every year in the export; a year means start there.
   bindParam('#earliestFY', 'earliestFiscalYear', v => (v === '' ? null : Number(v)));
   // The as-of date decides which fiscal year the reports cover, so the budget

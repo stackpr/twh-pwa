@@ -200,6 +200,15 @@ export const DEFAULT_PARAMS = {
   // obligation to anyone — and the reason that line is not called Unrestricted
   // Net Assets. Zero means no reserve is held back and the line is not printed.
   emergencyFund: 0,
+  // How far back the balance sheet's historical columns reach. Two floors, and
+  // the LATER of the two wins: a date before which figures are not worth
+  // showing (a migration, a change of treasurer), and a rolling window for the
+  // ordinary case. Neither is a column count — snapshots are captured whenever
+  // a treasurer publishes, so how many fall inside the window is up to them.
+  // Null since means the rolling window alone; null months means the date
+  // alone; both null shows every snapshot ever captured.
+  balanceSheetSince: null,
+  balanceSheetMaxMonths: 14,
   pastEventsShown: 8,          // most recent N past program events, for one-page fit
   // Soonest N future events. Like pastEventsShown this is page fit and nothing
   // more: the Future column is every event still to come whether or not it got

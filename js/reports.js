@@ -14,6 +14,38 @@ const sameOrBefore = (d, asOf) => d <= asOf;
 const monthKey = d => `${d.getFullYear()}-${d.getMonth() + 1}`;
 const monthLabel = d => d.toLocaleString('en-US', { month: 'short', year: '2-digit' });
 
+/**
+ * `n` months before `d`, clamped to a day that month actually has.
+ *
+ * Plain `new Date(y, m - n, day)` overflows: the 31st of a month minus a count
+ * landing on February becomes the 2nd or 3rd of March, which would quietly
+ * move a cutoff forward past a snapshot sitting on the boundary.
+ */
+function monthsBefore(d, n) {
+  const first = new Date(d.getFullYear(), d.getMonth() - n, 1);
+  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  first.setDate(Math.min(d.getDate(), lastDay));
+  return first;
+}
+
+/**
+ * The oldest date the balance sheet's historical columns reach back to, or null
+ * for no limit.
+ *
+ * Both parameters are floors on the same axis, so the later one is the binding
+ * one — whichever says "not before this" more recently is the one that holds.
+ * This is a cutoff and not a count: it says how far back to look, never how
+ * many columns come out of it.
+ */
+export function snapshotFloor(params, asOf) {
+  const months = Number(params.balanceSheetMaxMonths);
+  const byMonths = Number.isFinite(months) && months > 0 ? monthsBefore(asOf, months) : null;
+  const sinceStr = params.balanceSheetSince;
+  const bySince = sinceStr ? new Date(sinceStr + 'T00:00:00') : null;
+  if (bySince && byMonths) return bySince > byMonths ? bySince : byMonths;
+  return bySince || byMonths;
+}
+
 /* ------------------------------------------------------------------ */
 /* Balance Sheet                                                       */
 /* ------------------------------------------------------------------ */
@@ -129,6 +161,10 @@ export function balanceSheet(ledger, cfg, asOf) {
 
   return {
     asOf,
+    // The floor on how far back the historical columns reach. Returned rather
+    // than applied: the snapshots themselves belong to main.js and the settings
+    // file, and limiting what is *shown* must never limit what is *kept*.
+    snapshotFloor: snapshotFloor(cfg.params, asOf),
     assets, totalAssets,
     noncash, totalNoncash,
     prepaid, arrearsCount, arrearsTotal, netScout,

@@ -132,6 +132,14 @@
           Show cents
           <span class="hint">Off rounds every figure to whole dollars.</span>
         </label>
+        <label>Balance Sheet Since
+          <input type="date" id="bsSince">
+          <span class="hint">Oldest dated column on the balance sheet. Blank uses Max Months alone.</span>
+        </label>
+        <label>Balance Sheet Max Months
+          <input type="number" id="bsMaxMonths" min="0" max="240" step="1" placeholder="no limit">
+          <span class="hint">Rolling window back from the as-of date. The later of this and the date above wins. Neither sets how many columns appear &mdash; that depends on when you captured.</span>
+        </label>
         <label>Earliest year compared
           <input type="number" id="earliestFY" min="1900" max="2200" step="1" placeholder="all years">
           <span class="hint">First fiscal year on the year comparison. Blank shows every year; set it past the years your records were still being migrated.</span>
